@@ -484,6 +484,13 @@ ncc_compile_tests = {
   'bang':          ['compile_run',  test_dir / 'test_bang.c'],
   'predefined_macro': ['compile_run',
                        test_dir / 'test_ncc_predefined_macro.c'],
+  # meson >= 1.13 sanity-checks with link args and this -Werror; the
+  # preprocessor pass must not see the link-only args (crashappsec/wax#3404).
+  'preprocess_drops_link_args': ['compile_run',
+                                 test_dir / 'test_ncc_predefined_macro.c',
+                                 '-Werror=unused-command-line-argument',
+                                 '-L' + test_dir, '-Wl,-L' + test_dir,
+                                 '-Xlinker', '-L' + test_dir],
   'typehash_expr': ['compile_run',  test_dir / 'test_typehash_expr.c'],
   'typehash_scoped': ['compile_run',  test_dir / 'test_typehash_scoped.c'],
   'typehash_autotag': ['compile_run',  test_dir / 'test_typehash_autotag.c'],
