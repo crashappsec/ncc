@@ -1645,6 +1645,8 @@ ncc_literal_prescan(char *src, size_t len, size_t *out_len)
 // Run clang -E and capture output
 // ============================================================================
 
+static bool is_linker_input(const char *arg); // defined below
+
 static char *
 run_preprocessor(const ncc_opts_t *opts, size_t *out_len)
 {
@@ -1774,6 +1776,22 @@ run_preprocessor(const ncc_opts_t *opts, size_t *out_len)
             continue;
         }
         if (strncmp(clang_args[i], "-o", 2) == 0 && clang_args[i][2] != '\0') {
+            continue;
+        }
+        // Skip link-only args. clang -E reports them as unused, which is an
+        // error under -Werror=unused-command-line-argument (meson >= 1.13
+        // sanity check). The compile pass still hands them to the link.
+        if (strcmp(clang_args[i], "-Xlinker") == 0
+            || strcmp(clang_args[i], "-l") == 0
+            || strcmp(clang_args[i], "-L") == 0) {
+            i++; // skip the argument too
+            continue;
+        }
+        if (strncmp(clang_args[i], "-Wl,", 4) == 0
+            || strncmp(clang_args[i], "-fuse-ld=", 9) == 0
+            || strncmp(clang_args[i], "-l", 2) == 0
+            || strncmp(clang_args[i], "-L", 2) == 0
+            || is_linker_input(clang_args[i])) {
             continue;
         }
         argv[ai++] = clang_args[i];
