@@ -196,6 +196,7 @@ src_parse = files(
 
 src_util = files(
   'src/util/platform.c',
+  'src/util/response_file.c',
   'src/util/sha256.c',
   'src/util/type_normalize.c',
 )
@@ -351,6 +352,14 @@ test_process_run = executable('test_process_run',
   dependencies : libncc_internal_dep,
 )
 test('process_run', test_process_run, suite : 'ncc', timeout : 10)
+
+test_response_file = executable('test_response_file',
+  'test/test_response_file.c',
+  c_args : c_args + coverage_args,
+  link_args : coverage_link_args,
+  dependencies : libncc_internal_dep,
+)
+test('response_file', test_response_file, suite : 'ncc', timeout : 10)
 
 test_crt_entry = executable('test_crt_entry',
   'test/test_crt_entry.c',

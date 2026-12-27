@@ -7,6 +7,7 @@ This mirrors run_test.sh for Meson builds that cannot rely on a POSIX shell.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -30,8 +31,10 @@ def write_binary_expected(path: Path) -> None:
 
 
 def write_response(path: Path, args: list[str | Path]) -> None:
+    """Quote as meson 1.13 does: a backslash before every special character."""
     path.write_text(
-        subprocess.list2cmdline([str(arg) for arg in args]), encoding="utf-8"
+        " ".join(re.sub(r"[^\w@%+=:,./-]", r"\\\g<0>", str(arg)) for arg in args),
+        encoding="utf-8",
     )
 
 

@@ -64,6 +64,7 @@
 #include "lib/buffer.h"
 #include "lib/dict.h"
 #include "util/platform.h"
+#include "util/response_file.h"
 #include "util/type_normalize.h"
 #include "internal/ncc_opts.h"
 
@@ -1229,62 +1230,24 @@ expand_windows_response_arg(char *response_arg, int depth, windows_argv_t *args)
         return false;
     }
 
-    const char *p   = text;
-    const char *end = text + len;
-    while (p < end) {
-        while (p < end && isspace((unsigned char)*p)) {
-            p++;
-        }
-        if (p == end) {
-            break;
-        }
-
-        char *decoded   = ncc_alloc_size(1, (size_t)(end - p) + 1);
-        char *out       = decoded;
-        bool  in_quotes = false;
-
-        while (p < end && (in_quotes || !isspace((unsigned char)*p))) {
-            size_t backslashes = 0;
-            while (p < end && *p == '\\') {
-                backslashes++;
-                p++;
-            }
-
-            if (p < end && *p == '"') {
-                for (size_t i = 0; i < backslashes / 2; i++) {
-                    *out++ = '\\';
-                }
-                if (backslashes % 2) {
-                    *out++ = '"';
-                }
-                else {
-                    in_quotes = !in_quotes;
-                }
-                p++;
-                continue;
-            }
-
-            while (backslashes--) {
-                *out++ = '\\';
-            }
-            if (p < end && (in_quotes || !isspace((unsigned char)*p))) {
-                *out++ = *p++;
-            }
-        }
-        *out = '\0';
-
-        if (in_quotes) {
-            fprintf(stderr, "ncc: unterminated quote in response file %s\n",
-                    response_arg + 1);
-            ncc_free(decoded);
+    const char *p            = text;
+    const char *end          = text + len;
+    bool        unterminated = false;
+    char       *arg;
+    if (len >= 3 && memcmp(p, "\xef\xbb\xbf", 3) == 0) {
+        p += 3; // UTF-8 byte order mark
+    }
+    while ((arg = ncc_response_next_arg(&p, end, &unterminated)) != nullptr) {
+        if (!expand_windows_response_arg(arg, depth + 1, args)) {
             ncc_free(text);
             return false;
         }
-        decoded = ncc_realloc(decoded, (size_t)(out - decoded) + 1);
-        if (!expand_windows_response_arg(decoded, depth + 1, args)) {
-            ncc_free(text);
-            return false;
-        }
+    }
+    if (unterminated) {
+        fprintf(stderr, "ncc: unterminated quote in response file %s\n",
+                response_arg + 1);
+        ncc_free(text);
+        return false;
     }
 
     ncc_free(text);
